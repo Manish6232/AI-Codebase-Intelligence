@@ -20,6 +20,19 @@ interface ConnectRepoModalProps {
   onSuccess: (repoId: string) => void;
 }
 
+// Helper to safely parse API responses and report friendly errors if backend URL is missing
+const parseApiResponse = async (res: Response) => {
+  const contentType = res.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    return await res.json();
+  }
+  const text = await res.text();
+  if (text.includes('DNS_HOSTNAME_RESOLVED_PRIVATE') || text.includes('The page could not be found')) {
+    throw new Error('Backend URL is not connected in Vercel. Please add BACKEND_URL=https://ai-codebase-intelligence-o0nw.onrender.com in Vercel Settings and click Redeploy.');
+  }
+  throw new Error(`Server returned HTTP ${res.status}: ${text.slice(0, 140)}`);
+};
+
 export const ConnectRepoModal: React.FC<ConnectRepoModalProps> = ({
   isOpen,
   onClose,
@@ -76,7 +89,7 @@ export const ConnectRepoModal: React.FC<ConnectRepoModalProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok) {
         throw new Error(data.detail || 'Failed to connect repository');
       }
@@ -145,7 +158,7 @@ export const ConnectRepoModal: React.FC<ConnectRepoModalProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok) {
         throw new Error(data.detail || 'Failed to index private repository');
       }
@@ -172,7 +185,7 @@ export const ConnectRepoModal: React.FC<ConnectRepoModalProps> = ({
           branch: 'main',
         }),
       });
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       onSuccess(data.id);
       onClose();
     } catch (err: any) {

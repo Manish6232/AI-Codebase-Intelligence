@@ -72,6 +72,16 @@ app.include_router(docs_router, prefix=f"{settings.API_V1_STR}/docs", tags=["Doc
 app.include_router(webhooks_router, prefix=f"{settings.API_V1_STR}/webhooks", tags=["Webhooks"])
 app.include_router(settings_router, prefix=f"{settings.API_V1_STR}/settings", tags=["Settings"])
 
+@app.get("/", tags=["System"])
+def root():
+    return {
+        "status": "online",
+        "service": settings.PROJECT_NAME,
+        "version": settings.VERSION,
+        "docs": "/docs",
+        "health": "/health"
+    }
+
 @app.get("/health", tags=["System"])
 def health():
     return {
