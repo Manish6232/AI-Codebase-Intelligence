@@ -12,7 +12,8 @@ import {
   Loader2, 
   FileText,
   CornerDownLeft,
-  ExternalLink
+  ExternalLink,
+  Trash2
 } from 'lucide-react';
 import { ChatMessage, Citation } from '../app/types';
 import { MarkdownRenderer } from './MarkdownRenderer';
@@ -22,6 +23,7 @@ interface ChatPaneProps {
   repoName: string;
   messages: ChatMessage[];
   onSendMessage: (query: string, agentType: string) => Promise<void>;
+  onClearHistory?: () => Promise<void>;
   onJumpToCitation: (citation: Citation) => void;
   isLoading: boolean;
 }
@@ -48,6 +50,7 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
   repoName,
   messages,
   onSendMessage,
+  onClearHistory,
   onJumpToCitation,
   isLoading,
 }) => {
@@ -83,9 +86,25 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
               AI Codebase Assistant
             </span>
           </div>
-          <span className="text-[10px] text-textMuted font-mono">
-            Repo: {repoName}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] text-textMuted font-mono truncate max-w-[130px]" title={repoName}>
+              {repoName}
+            </span>
+            {onClearHistory && messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Clear all chat messages for this repository?")) {
+                    onClearHistory();
+                  }
+                }}
+                title="Clear chat history"
+                className="p-1 rounded hover:bg-red-500/10 text-slate-500 hover:text-red-400 transition-colors"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Agent Pills */}

@@ -34,19 +34,85 @@ export default function Home() {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [impactTargetFile, setImpactTargetFile] = useState<string | null>(null);
 
+  // Select repo helper that persists selection to localStorage and URL
+  const handleSelectRepo = (repo: Repository | null) => {
+    setCurrentRepo(repo);
+    if (typeof window !== 'undefined') {
+      if (repo) {
+        localStorage.setItem('devmind_active_repo', repo.id);
+        const url = new URL(window.location.href);
+        url.searchParams.set('repo', repo.id);
+        window.history.replaceState({}, '', url.toString());
+      } else {
+        localStorage.removeItem('devmind_active_repo');
+        const url = new URL(window.location.href);
+        url.searchParams.delete('repo');
+        window.history.replaceState({}, '', url.toString());
+      }
+    }
+  };
+
   // Fetch repositories on mount
   const fetchRepositories = async () => {
     try {
       const res = await fetch('/api/v1/repositories');
       if (res.ok) {
-        const data = await res.json();
+        const data: Repository[] = await res.json();
         setRepositories(data);
-        if (data.length > 0 && !currentRepo) {
-          setCurrentRepo(data[0]);
+        if (data.length > 0) {
+          // Check URL query parameter first (?repo=<id>), then localStorage
+          let targetRepoId: string | null = null;
+          if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            targetRepoId = params.get('repo') || localStorage.getItem('devmind_active_repo');
+          }
+
+          const matched = targetRepoId ? data.find((r) => r.id === targetRepoId) : null;
+          const chosen = matched || data[0];
+          handleSelectRepo(chosen);
+        } else {
+          handleSelectRepo(null);
         }
       }
     } catch (e) {
       console.error('Error fetching repositories:', e);
+    }
+  };
+
+  const handleDeleteRepo = async (repoId: string) => {
+    try {
+      const res = await fetch(`/api/v1/repositories/${repoId}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setRepositories((prev) => {
+          const updated = prev.filter((r) => r.id !== repoId);
+          if (currentRepo?.id === repoId) {
+            const nextRepo = updated.length > 0 ? updated[0] : null;
+            handleSelectRepo(nextRepo);
+          }
+          return updated;
+        });
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.detail || 'Failed to delete repository');
+      }
+    } catch (err) {
+      console.error('Failed to delete repository:', err);
+    }
+  };
+
+  const handleClearChatHistory = async () => {
+    if (!currentRepo) return;
+    try {
+      const res = await fetch(`/api/v1/chat/history/${currentRepo.id}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setMessages([]);
+      }
+    } catch (err) {
+      console.error('Failed to clear chat history:', err);
     }
   };
 
@@ -154,11 +220,11 @@ export default function Home() {
 
   const handleConnectSuccess = (newRepoId: string) => {
     fetchRepositories().then(() => {
-      // Find new repo
+      // Find new repo and set as active
       fetch(`/api/v1/repositories/${newRepoId}`)
         .then((r) => r.json())
         .then((repo) => {
-          if (repo) setCurrentRepo(repo);
+          if (repo) handleSelectRepo(repo);
         });
     });
   };
@@ -168,7 +234,8 @@ export default function Home() {
       <Navbar
         repositories={repositories}
         currentRepo={currentRepo}
-        onSelectRepo={(repo) => setCurrentRepo(repo)}
+        onSelectRepo={handleSelectRepo}
+        onDeleteRepo={handleDeleteRepo}
         onOpenConnectModal={() => setIsConnectModalOpen(true)}
         onOpenDocs={() => setIsDocsModalOpen(true)}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
@@ -234,6 +301,7 @@ export default function Home() {
                   repoName={currentRepo ? `${currentRepo.owner}/${currentRepo.name}` : ''}
                   messages={messages}
                   onSendMessage={handleSendMessage}
+                  onClearHistory={handleClearChatHistory}
                   onJumpToCitation={(citation) => {
                     handleJumpToCitation(citation);
                     setMobileSubTab('code');

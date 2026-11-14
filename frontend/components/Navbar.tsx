@@ -12,7 +12,8 @@ import {
   ShieldAlert,
   BarChart3,
   Menu,
-  X
+  X,
+  Trash2
 } from 'lucide-react';
 import { Repository } from '../app/types';
 
@@ -20,6 +21,7 @@ interface NavbarProps {
   repositories: Repository[];
   currentRepo: Repository | null;
   onSelectRepo: (repo: Repository) => void;
+  onDeleteRepo?: (repoId: string) => Promise<void>;
   onOpenConnectModal: () => void;
   onOpenDocs: () => void;
   onOpenSettings: () => void;
@@ -40,6 +42,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   repositories,
   currentRepo,
   onSelectRepo,
+  onDeleteRepo,
   onOpenConnectModal,
   onOpenDocs,
   onOpenSettings,
@@ -85,28 +88,54 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {dropdownOpen && (
-              <div className="absolute left-0 mt-1.5 w-72 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl py-1 z-50">
-                <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-800">
-                  Connected Repositories
+              <div className="absolute left-0 mt-1.5 w-80 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl py-1 z-50">
+                <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-800 flex items-center justify-between">
+                  <span>Connected Repositories</span>
+                  <span className="font-mono text-slate-500">{repositories.length} total</span>
                 </div>
-                <div className="max-h-60 overflow-y-auto">
-                  {repositories.map((repo) => (
-                    <button
-                      key={repo.id}
-                      onClick={() => {
-                        onSelectRepo(repo);
-                        setDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-slate-800 transition-colors ${
-                        currentRepo?.id === repo.id ? 'bg-blue-600/15 text-blue-400 font-semibold' : 'text-slate-200'
-                      }`}
-                    >
-                      <span className="truncate">{repo.owner}/{repo.name}</span>
-                      <span className="text-[10px] text-slate-400 px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 font-mono">
-                        {repo.total_files} files
-                      </span>
-                    </button>
-                  ))}
+                <div className="max-h-64 overflow-y-auto divide-y divide-slate-800/40">
+                  {repositories.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-slate-500">
+                      No repositories connected
+                    </div>
+                  ) : (
+                    repositories.map((repo) => (
+                      <div
+                        key={repo.id}
+                        onClick={() => {
+                          onSelectRepo(repo);
+                          setDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-slate-800/80 transition-colors cursor-pointer group ${
+                          currentRepo?.id === repo.id ? 'bg-blue-600/15 text-blue-400 font-semibold' : 'text-slate-200'
+                        }`}
+                      >
+                        <div className="flex flex-col min-w-0 pr-2">
+                          <span className="truncate">{repo.owner}/{repo.name}</span>
+                          <span className="text-[10px] text-slate-400 font-mono mt-0.5">
+                            {repo.total_files} files • {repo.total_chunks} chunks
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {onDeleteRepo && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (window.confirm(`Delete "${repo.owner}/${repo.name}" and remove all its embeddings?`)) {
+                                  onDeleteRepo(repo.id);
+                                }
+                              }}
+                              title="Delete repository"
+                              className="p-1 rounded hover:bg-red-500/20 text-slate-500 hover:text-red-400 opacity-60 group-hover:opacity-100 transition-all"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
                 <div className="p-2 border-t border-slate-800">
                   <button

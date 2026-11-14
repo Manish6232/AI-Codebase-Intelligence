@@ -89,3 +89,11 @@ async def get_chat_history(repo_id: str, db: AsyncSession = Depends(get_db)):
         for m in messages
     ]
 
+@router.delete("/history/{repo_id}")
+async def clear_chat_history(repo_id: str, db: AsyncSession = Depends(get_db)):
+    from sqlalchemy import delete
+    await db.execute(delete(ChatMessage).where(ChatMessage.repository_id == repo_id))
+    await db.commit()
+    return {"message": "Chat history cleared successfully"}
+
+
